@@ -2232,9 +2232,78 @@ FROM R
 WHERE rn = 1
 '''
 
+'''
+Database Schema                           
+customers                                      
+Column	Type                                   
+customer_id	PK
+customer_name	VARCHAR
+city	VARCHAR
 
+orders
+Column	Type
+order_id	PK
+customer_id	FK
+order_date	DATE
+status	VARCHAR
 
+order_items
+Column	Type
+order_item_id	PK
+order_id	FK
+product_id	FK
+quantity	INT
+unit_price	DECIMAL
+discount_pct	DECIMAL
+'''
+'''
+WITH T AS (
+    SELECT
+        c.customer_id,
+        c.customer_name,
+        DATE_TRUNC('month', o.order_date) AS month,
 
+        SUM(
+            oi.quantity * oi.unit_price *
+            (1 - COALESCE(oi.discount_pct, 0) / 100.0)
+        ) AS total_spending
+
+    FROM customers c
+
+    JOIN orders o
+        ON o.customer_id = c.customer_id
+
+    JOIN order_items oi
+        ON o.order_id = oi.order_id
+
+    WHERE o.status = 'Completed'
+
+    GROUP BY
+        c.customer_id,
+        c.customer_name,
+        DATE_TRUNC('month', o.order_date)
+),
+
+B AS (
+    SELECT
+        customer_id,
+        customer_name,
+        month,
+        total_spending,
+
+        DENSE_RANK() OVER (
+            PARTITION BY month
+            ORDER BY total_spending DESC
+        ) AS rnk
+
+    FROM T
+)
+
+SELECT *
+FROM B
+WHERE rnk <= 3
+ORDER BY month, rnk;
+'''
 
 
 
